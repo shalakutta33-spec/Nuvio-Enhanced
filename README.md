@@ -216,11 +216,19 @@ Requires the Android SDK and **JDK 17**. AGP 9.4 fails to configure on JDK 21
 
 ```bash
 export JAVA_HOME=/path/to/jdk-17
-./gradlew :androidApp:assembleFullDebug        # full (sideload) build
+./gradlew :androidApp:assembleFullRelease      # release build, signed with the debug key
 ```
 
 The app has one Android distribution, `full`. Output:
-`androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk`.
+`androidApp/build/outputs/apk/full/release/androidApp-full-release.apk`.
+
+CI builds the same release variant. It is signed with the debug key on purpose:
+this fork ships from GitHub Releases only, never through a store, so there is no
+release keystore to guard. The variant — not the signing identity — is what makes
+it a release build: not debuggable, R8-minified, shrunk resources.
+
+One consequence: each CI run generates a fresh debug key, so installing a newer
+APK over an older one needs `adb uninstall com.nuvio.media` first.
 
 #### Runtime configuration
 
