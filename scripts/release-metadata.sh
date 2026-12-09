@@ -36,9 +36,19 @@ while IFS= read -r commit; do
     fi
 done < <(git log "$target_ref" --format='%H' -- "$version_file")
 
-if [[ -z "$current_bump" || -z "$previous_bump" ]]; then
-    echo "Could not find two distinct version bumps in ${version_file}." >&2
+if [[ -z "$current_bump" ]]; then
+    echo "Could not read a MARKETING_VERSION from ${version_file}." >&2
     exit 1
+fi
+
+if [[ -z "$previous_bump" ]]; then
+    # A repository whose history holds a single version (this fork's initial
+    # import) has no earlier bump to compare against. Baseline on the current
+    # bump instead of failing: the "bump is the final change" range is then
+    # empty, and the first release is not blocked on history it never had.
+    echo "Only one MARKETING_VERSION in history; baselining on ${current_version}." >&2
+    previous_version="$current_version"
+    previous_bump="$current_bump"
 fi
 
 if [[ ! "$current_version" =~ ^[0-9A-Za-z][0-9A-Za-z._-]*$ ]]; then
