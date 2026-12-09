@@ -1,0 +1,25 @@
+# Normalize line endings so `gradlew` and the shell scripts keep their LF endings
+# on every clone, and declare the binaries so git never tries to diff or merge them.
+* text=auto eol=lf
+
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+*.ps1   text eol=crlf
+gradlew text eol=lf
+*.sh    text eol=lf
+
+*.aar   binary
+*.apk   binary
+*.aab   binary
+*.ipa   binary
+*.jar   binary
+*.so    binary
+*.a      binary
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.webp  binary
+*.gif   binary
+*.ttf   binary
+*.otf   binary
+*.zip   binary
