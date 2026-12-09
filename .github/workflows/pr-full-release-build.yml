@@ -54,10 +54,11 @@ jobs:
       - name: Build fullRelease APK
         run: ./gradlew :androidApp:assembleFullRelease -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace
 
-      - name: Upload fullRelease APK
+      - name: Upload fullRelease APKs
         uses: actions/upload-artifact@v7
         with:
-          path: androidApp/build/outputs/apk/full/release/androidApp-full-release.apk
-          archive: false
+          name: androidApp-full-release
+          # Release builds are split per ABI, so there is no universal APK to name.
+          path: androidApp/build/outputs/apk/full/release/*.apk
           if-no-files-found: error
           retention-days: 7

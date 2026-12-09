@@ -51,7 +51,7 @@ jobs:
 
             const marker = "<!-- full-debug-build -->";
             const runUrl = run.html_url;
-            const artifactName = "androidApp-full-release.apk";
+            const artifactName = "androidApp-full-release";
             let body;
 
             if (run.conclusion === "success") {
@@ -71,7 +71,7 @@ jobs:
                 "Full release APK build completed successfully.",
                 "",
                 artifact
-                  ? `[Download universal APK](${artifactUrl})`
+                  ? `[Download release APKs](${artifactUrl})`
                   : `[View build](${runUrl})`
               ].join("\n");
             } else {
