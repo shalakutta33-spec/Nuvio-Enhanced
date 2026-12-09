@@ -207,9 +207,12 @@ Upstream Nuvio has no Live TV. This fork adds the whole feature.
 ## Build from source
 
 ```bash
-git clone https://github.com/shalakutta33-spec/Nuvio-Enhanced.git
+git clone --recurse-submodules https://github.com/shalakutta33-spec/Nuvio-Enhanced.git
 cd Nuvio-Enhanced
 ```
+
+If you already cloned without submodules, pull them in with `git submodule update --init --recursive`.
+Android builds do not need them; iOS builds need `MPVKit` (pinned to the `nuvio-enhanced` branch).
 
 ### Android
 
