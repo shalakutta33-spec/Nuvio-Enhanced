@@ -29,7 +29,20 @@
 
 ### Android
 
-Grab the APK from [the latest release](https://github.com/shalakutta33-spec/Nuvio-Enhanced/releases/latest).
+Grab an APK from [the latest release](https://github.com/shalakutta33-spec/Nuvio-Enhanced/releases/latest). Release builds are split per CPU, so pick one:
+
+| File | Device |
+|---|---|
+| `androidApp-full-arm64-v8a-release.apk` | any phone from roughly 2017 onwards |
+| `androidApp-full-armeabi-v7a-release.apk` | older 32-bit phones |
+| `androidApp-full-x86_64-release.apk` | 64-bit emulators |
+| `androidApp-full-x86-release.apk` | older 32-bit emulators |
+
+Every one of them is the release variant: not debuggable, R8-minified, package
+`com.nuvio.media`. They are signed with the Android debug key — this fork ships
+from GitHub and targets no store, so there is no release keystore to keep. Because
+each CI run makes a fresh debug key, installing a newer APK over an older one needs
+`adb uninstall com.nuvio.media` first.
 
 ### iOS
 
