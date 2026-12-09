@@ -27,18 +27,13 @@
 
 ## Install
 
-### iOS — AltStore / SideStore
-
-Add this source, then install **Nuvio Enhanced** from it:
-
-```
-https://github.com/shalakutta33-spec/Nuvio-Enhanced/raw/refs/heads/main/store.json
-```
-or grab the IPA from [the latest release](https://github.com/shalakutta33-spec/Nuvio-Enhanced/releases/latest).
-
 ### Android
 
 Grab the APK from [the latest release](https://github.com/shalakutta33-spec/Nuvio-Enhanced/releases/latest).
+
+### iOS
+
+No iOS build is published from this fork yet — an IPA needs macOS, Xcode and Apple signing credentials. Build it from source instead; see **Building → iOS** below.
 
 ---
 
