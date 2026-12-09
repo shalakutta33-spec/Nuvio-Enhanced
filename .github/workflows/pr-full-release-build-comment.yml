@@ -51,7 +51,7 @@ jobs:
 
             const marker = "<!-- full-debug-build -->";
             const runUrl = run.html_url;
-            const artifactName = "androidApp-full-release";
+            const artifactName = "androidApp-full-arm64-v8a-release.apk";
             let body;
 
             if (run.conclusion === "success") {
@@ -68,10 +68,10 @@ jobs:
 
               body = [
                 marker,
-                "Full release APK build completed successfully.",
+                "Full release APK build completed successfully. Release builds are split per CPU; the link below is arm64-v8a (every phone since ~2017). The other three are under the run's Artifacts.",
                 "",
                 artifact
-                  ? `[Download release APKs](${artifactUrl})`
+                  ? `[Download arm64-v8a APK](${artifactUrl})`
                   : `[View build](${runUrl})`
               ].join("\n");
             } else {

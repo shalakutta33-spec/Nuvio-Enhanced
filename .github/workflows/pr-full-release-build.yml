@@ -54,11 +54,40 @@ jobs:
       - name: Build fullRelease APK
         run: ./gradlew :androidApp:assembleFullRelease -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace
 
-      - name: Upload fullRelease APKs
+      # One artifact per ABI, each a raw .apk. archive:false keeps GitHub from
+      # wrapping them in a zip, so the Actions tab lists four installable files.
+      - name: Upload arm64-v8a
         uses: actions/upload-artifact@v7
         with:
-          name: androidApp-full-release
-          # Release builds are split per ABI, so there is no universal APK to name.
-          path: androidApp/build/outputs/apk/full/release/*.apk
+          name: androidApp-full-arm64-v8a-release.apk
+          path: androidApp/build/outputs/apk/full/release/androidApp-full-arm64-v8a-release.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload armeabi-v7a
+        uses: actions/upload-artifact@v7
+        with:
+          name: androidApp-full-armeabi-v7a-release.apk
+          path: androidApp/build/outputs/apk/full/release/androidApp-full-armeabi-v7a-release.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload x86_64
+        uses: actions/upload-artifact@v7
+        with:
+          name: androidApp-full-x86_64-release.apk
+          path: androidApp/build/outputs/apk/full/release/androidApp-full-x86_64-release.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload x86
+        uses: actions/upload-artifact@v7
+        with:
+          name: androidApp-full-x86-release.apk
+          path: androidApp/build/outputs/apk/full/release/androidApp-full-x86-release.apk
+          archive: false
           if-no-files-found: error
           retention-days: 7
