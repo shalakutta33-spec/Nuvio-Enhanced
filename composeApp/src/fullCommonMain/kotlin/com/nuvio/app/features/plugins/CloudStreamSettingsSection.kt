@@ -87,6 +87,8 @@ internal fun CloudStreamSettingsSection() {
     val providersAnchor = remember { BringIntoViewRequester() }
     // Second jump target: the repository list, driven by the repositories chip.
     val repositoriesAnchor = remember { BringIntoViewRequester() }
+    // Jump target for repo-row selection: the top of the providers section.
+    val repoSelectionAnchor = remember { BringIntoViewRequester() }
     // A pixel-high anchor is revealed with the minimum scroll, which parks it at the bottom
     // edge and shows the filters instead of the cards. A tall rect forces a top alignment.
     val density = LocalDensity.current
@@ -298,7 +300,7 @@ internal fun CloudStreamSettingsSection() {
                             }
                             scope.launch {
                                 delay(120)
-                                providersAnchor.bringIntoView(providersRevealRect)
+                                repoSelectionAnchor.bringIntoView(providersRevealRect)
                             }
                         },
                     verticalAlignment = Alignment.CenterVertically,
@@ -345,6 +347,14 @@ internal fun CloudStreamSettingsSection() {
     }
 
     if (state.plugins.isNotEmpty()) {
+        // Jump target for repo-row selection: the top of the providers section
+        // (its search/filter card), not the first provider card.
+        Spacer(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .bringIntoViewRequester(repoSelectionAnchor),
+        )
         NuvioSectionLabel(copy.providersSectionTitle)
         NuvioSurfaceCard {
             Text(copy.searchAndFilterTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
