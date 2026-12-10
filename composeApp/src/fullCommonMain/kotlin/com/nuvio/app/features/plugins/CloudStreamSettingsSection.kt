@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudDownload
@@ -39,7 +41,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,6 +66,7 @@ import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.features.streams.PinnedStreamSourcesRepository
 import com.nuvio.app.features.streams.cloudStreamAddonId
 import com.nuvio.app.features.streams.rememberPinnedStreamSourceIds
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -76,12 +81,22 @@ internal fun CloudStreamSettingsSection() {
     val pinnedSourceIds by rememberPinnedStreamSourceIds()
     val copy = remember(selectedAppLanguage) { CloudStreamSettingsCopy.forLanguage(selectedAppLanguage) }
     val scope = rememberCoroutineScope()
+    // Anchor at the top of the provider results, so the counters can jump the page there.
+    val providersAnchor = remember { BringIntoViewRequester() }
+    // A pixel-high anchor is revealed with the minimum scroll, which parks it at the bottom
+    // edge and shows the filters instead of the cards. A tall rect forces a top alignment.
+    val density = LocalDensity.current
+    val providersRevealRect = remember(density) {
+        with(density) { Rect(0f, 0f, 1f, 2000.dp.toPx()) }
+    }
     var repositoryUrl by rememberSaveable { mutableStateOf("") }
     var editingRepositoryUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var isAddingRepository by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var selectedLanguage by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedType by rememberSaveable { mutableStateOf<String?>(null) }
+    // "all" | "installed" | "enabled" — driven by the counters above the list.
+    var pluginStatusFilter by rememberSaveable { mutableStateOf("all") }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     var bulkInstallMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var isBulkInstalling by remember { mutableStateOf(false) }
@@ -92,7 +107,7 @@ internal fun CloudStreamSettingsSection() {
     val types = remember(state.plugins) {
         state.plugins.flatMap { it.metadata.rawTvTypes }.distinct().sorted()
     }
-    val visiblePlugins = remember(state.plugins, query, selectedLanguage, selectedType) {
+    val visiblePlugins = remember(state.plugins, query, selectedLanguage, selectedType, pluginStatusFilter) {
         val normalizedQuery = query.trim().lowercase()
         state.plugins.filter { item ->
             (normalizedQuery.isBlank() || listOf(
@@ -102,7 +117,12 @@ internal fun CloudStreamSettingsSection() {
                 item.metadata.authors.joinToString(" "),
             ).any { it.lowercase().contains(normalizedQuery) }) &&
                 (selectedLanguage == null || item.metadata.language == selectedLanguage) &&
-                (selectedType == null || selectedType in item.metadata.rawTvTypes)
+                (selectedType == null || selectedType in item.metadata.rawTvTypes) &&
+                when (pluginStatusFilter) {
+                    "installed" -> item.isInstalled
+                    "enabled" -> item.isRunnable
+                    else -> true
+                }
         }
     }
     val bulkActionPlugins = remember(visiblePlugins) {
@@ -116,13 +136,41 @@ internal fun CloudStreamSettingsSection() {
 
     NuvioSectionLabel(copy.sectionTitle)
     NuvioSurfaceCard {
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            NuvioInfoBadge(text = copy.repositoryCount(state.repositories.size))
-            NuvioInfoBadge(text = copy.installedCount(state.plugins.count { it.isInstalled }))
-            NuvioInfoBadge(text = copy.enabledProviderCount(state.plugins.count { it.isRunnable }))
+            // The counters double as filters: repositories is "everything", the other two narrow.
+            CloudStreamFilterChip(
+                label = copy.repositoryCount(state.repositories.size),
+                selected = pluginStatusFilter == "all",
+                onClick = { pluginStatusFilter = "all" },
+            )
+            CloudStreamFilterChip(
+                label = copy.installedCount(state.plugins.count { it.isInstalled }),
+                selected = pluginStatusFilter == "installed",
+                onClick = {
+                    val next = if (pluginStatusFilter == "installed") "all" else "installed"
+                    pluginStatusFilter = next
+                    if (next != "all") scope.launch {
+                        delay(120)
+                        providersAnchor.bringIntoView(providersRevealRect)
+                    }
+                },
+            )
+            CloudStreamFilterChip(
+                label = copy.enabledProviderCount(state.plugins.count { it.isRunnable }),
+                selected = pluginStatusFilter == "enabled",
+                onClick = {
+                    val next = if (pluginStatusFilter == "enabled") "all" else "enabled"
+                    pluginStatusFilter = next
+                    if (next != "all") scope.launch {
+                        delay(120)
+                        providersAnchor.bringIntoView(providersRevealRect)
+                    }
+                },
+            )
         }
         Spacer(Modifier.height(12.dp))
         Text(
@@ -324,6 +372,14 @@ internal fun CloudStreamSettingsSection() {
             }
         }
     }
+
+    // Jump target for the counter chips: sitting right above the first provider card.
+    Spacer(
+        Modifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .bringIntoViewRequester(providersAnchor),
+    )
 
     visiblePlugins.forEach { plugin ->
         CloudStreamPluginCard(
@@ -587,13 +643,13 @@ private class CloudStreamSettingsCopy private constructor(
         }
 
     fun repositoryCount(count: Int): String =
-        if (turkish) "$count depo" else "$count repositories"
+        if (turkish) "$count depo" else if (count == 1) "1 repository" else "$count repositories"
 
     fun installedCount(count: Int): String =
         if (turkish) "$count kurulu" else "$count installed"
 
     fun enabledProviderCount(count: Int): String =
-        if (turkish) "$count etkin sağlayıcı" else "$count enabled providers"
+        if (turkish) "$count etkin sağlayıcı" else if (count == 1) "1 enabled provider" else "$count enabled providers"
 
     fun repositoryAdded(name: String): String =
         if (turkish) "$name eklendi." else "$name added."
