@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +55,7 @@ import com.nuvio.app.core.ui.NuvioInfoBadge
 import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.NuvioSectionLabel
+import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioSurfaceCard
 import com.nuvio.app.features.cloudstream.AddCloudStreamRepositoryResult
 import com.nuvio.app.features.cloudstream.CloudStreamBulkInstallResult
@@ -133,6 +135,14 @@ internal fun CloudStreamSettingsSection() {
                 (!item.isRunnable || item.hasUpdate || !item.isInstalled || !item.verified)
         }
     }
+    // Bulk action follows the active counter chip: installed → uninstall, enabled → disable.
+    val installedVisibleIds = remember(visiblePlugins) {
+        visiblePlugins.filter { it.isInstalled }.map { it.metadata.id.value }
+    }
+    val enabledVisibleIds = remember(visiblePlugins) {
+        visiblePlugins.filter { it.isRunnable }.map { it.metadata.id.value }
+    }
+    var confirmUninstallAll by remember { mutableStateOf(false) }
 
     NuvioSectionLabel(copy.sectionTitle)
     NuvioSurfaceCard {
@@ -332,33 +342,66 @@ internal fun CloudStreamSettingsSection() {
                 }
             }
             Spacer(Modifier.height(12.dp))
+            val bulkAvailable = when (pluginStatusFilter) {
+                "installed" -> installedVisibleIds.isNotEmpty()
+                "enabled" -> enabledVisibleIds.isNotEmpty()
+                else -> bulkActionPlugins.isNotEmpty()
+            }
             Button(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
-                enabled = state.securityWarningAccepted && !isBulkInstalling && bulkActionPlugins.isNotEmpty(),
+                enabled = state.securityWarningAccepted && !isBulkInstalling && bulkAvailable,
+                colors = if (pluginStatusFilter == "installed") {
+                    ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    )
+                } else {
+                    ButtonDefaults.buttonColors()
+                },
                 onClick = {
-                    val targetIds = bulkActionPlugins.map { it.metadata.id.value }
-                    isBulkInstalling = true
-                    bulkInstallMessage = null
-                    message = null
-                    scope.launch {
-                        bulkInstallMessage = runCatching {
-                            CloudStreamRepository.installAndEnablePlugins(targetIds).toUserMessage(copy)
-                        }.getOrElse { error ->
-                            error.message ?: copy.bulkInstallFailed
+                    when (pluginStatusFilter) {
+                        "installed" -> confirmUninstallAll = true
+                        "enabled" -> {
+                            val targets = enabledVisibleIds
+                            targets.forEach { CloudStreamRepository.setPluginEnabled(it, false) }
+                            bulkInstallMessage = copy.disabledPluginsCount(targets.size)
                         }
-                        isBulkInstalling = false
+                        else -> {
+                            val targetIds = bulkActionPlugins.map { it.metadata.id.value }
+                            isBulkInstalling = true
+                            bulkInstallMessage = null
+                            message = null
+                            scope.launch {
+                                bulkInstallMessage = runCatching {
+                                    CloudStreamRepository.installAndEnablePlugins(targetIds).toUserMessage(copy)
+                                }.getOrElse { error ->
+                                    error.message ?: copy.bulkInstallFailed
+                                }
+                                isBulkInstalling = false
+                            }
+                        }
                     }
                 },
             ) {
-                Icon(Icons.Rounded.CloudDownload, contentDescription = null)
+                Icon(
+                    imageVector = when (pluginStatusFilter) {
+                        "installed" -> Icons.Rounded.Delete
+                        else -> Icons.Rounded.CloudDownload
+                    },
+                    contentDescription = null,
+                )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = when {
-                        isBulkInstalling -> copy.bulkInstalling
-                        bulkActionPlugins.isEmpty() -> copy.allInstalledAndActive
-                        else -> copy.installAndEnableAll(bulkActionPlugins.size)
+                    text = when (pluginStatusFilter) {
+                        "installed" -> copy.uninstallAll(installedVisibleIds.size)
+                        "enabled" -> copy.disableAll(enabledVisibleIds.size)
+                        else -> when {
+                            isBulkInstalling -> copy.bulkInstalling
+                            bulkActionPlugins.isEmpty() -> copy.allInstalledAndActive
+                            else -> copy.installAndEnableAll(bulkActionPlugins.size)
+                        }
                     },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
@@ -390,6 +433,22 @@ internal fun CloudStreamSettingsSection() {
             onMessage = { message = it },
         )
     }
+
+    NuvioStatusModal(
+        title = copy.uninstallAllConfirmTitle,
+        message = copy.uninstallAllConfirmMessage(installedVisibleIds.size),
+        isVisible = confirmUninstallAll,
+        destructive = true,
+        confirmText = copy.uninstallAll(installedVisibleIds.size),
+        dismissText = copy.cancelAction,
+        onConfirm = {
+            val targets = installedVisibleIds
+            targets.forEach { CloudStreamRepository.removePlugin(it) }
+            confirmUninstallAll = false
+            bulkInstallMessage = copy.removedPluginsCount(targets.size)
+        },
+        onDismiss = { confirmUninstallAll = false },
+    )
 }
 
 private fun CloudStreamBulkInstallResult.toUserMessage(copy: CloudStreamSettingsCopy): String {
@@ -623,6 +682,10 @@ private class CloudStreamSettingsCopy private constructor(
         if (turkish) "Yeniden kur" else "Reinstall"
     val install: String =
         if (turkish) "Kur" else "Install"
+    val uninstallAllConfirmTitle: String =
+        if (turkish) "Tumunu kaldir" else "Uninstall all"
+    val cancelAction: String =
+        if (turkish) "Iptal" else "Cancel"
     val remove: String =
         if (turkish) "Kaldır" else "Remove"
     val pinSource: String =
@@ -656,6 +719,25 @@ private class CloudStreamSettingsCopy private constructor(
 
     fun installAndEnableAll(count: Int): String =
         if (turkish) "Tümünü kur ve etkinleştir ($count)" else "Install and enable all ($count)"
+
+    fun uninstallAll(count: Int): String =
+        if (turkish) "Tumunu kaldir ($count)" else "Uninstall all ($count)"
+
+    fun disableAll(count: Int): String =
+        if (turkish) "Tumunu devre disi birak ($count)" else "Disable all ($count)"
+
+    fun removedPluginsCount(count: Int): String =
+        if (turkish) "$count eklenti kaldirildi." else "$count plugins uninstalled."
+
+    fun disabledPluginsCount(count: Int): String =
+        if (turkish) "$count eklenti devre disi birakildi." else "$count plugins disabled."
+
+    fun uninstallAllConfirmMessage(count: Int): String =
+        if (turkish) {
+            "$count kurulu eklentiyi silmek istiyor musun? Paket dosyalari kaldirilir."
+        } else {
+            "Remove all $count installed plugins? Their package files will be deleted."
+        }
 
     fun enabledPluginCount(count: Int): String =
         if (turkish) "$count eklenti etkinleştirildi" else "$count plugins enabled"
