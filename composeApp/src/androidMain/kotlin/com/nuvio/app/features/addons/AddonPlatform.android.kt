@@ -312,6 +312,26 @@ actual suspend fun httpPostJsonWithHeaders(
         body = body,
     )
 
+/** Ceiling for `.cs3` package downloads; larger than any real extension. */
+private const val MaxPackageDownloadBytes = 64 * 1024 * 1024
+
+actual suspend fun httpGetBytesWithHeaders(
+    url: String,
+    headers: Map<String, String>,
+): ByteArray {
+    val response = httpRequestRaw(
+        method = "GET",
+        url = url,
+        headers = headers,
+        body = "",
+        maxResponseBodyBytes = MaxPackageDownloadBytes,
+    )
+    if (response.status !in 200..299) {
+        error("HTTP ${response.status} for $url")
+    }
+    return response.bodyBytes
+}
+
 actual suspend fun httpRequestRaw(
     method: String,
     url: String,

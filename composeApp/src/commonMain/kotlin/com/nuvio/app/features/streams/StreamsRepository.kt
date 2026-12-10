@@ -83,7 +83,31 @@ object StreamsRepository {
             episode = episode,
             manualSelection = manualSelection,
         )
-        val requestKey = "$requestToken::pluginsGrouped=${pluginUiState.groupStreamsByRepository}"
+        // CloudStream providers are resolved before the dedupe check: their presence must
+        // invalidate an empty state cached before the extension state finished loading.
+        val isNativeServerRequest = ServerStreams.isNativeRequest(videoId)
+        val cloudStreamSearchRequest = if (AppFeaturePolicy.pluginsEnabled && !isNativeServerRequest) {
+            buildCloudStreamSearchRequest(
+                type = type,
+                videoId = videoId,
+                parentMetaId = parentMetaId,
+                season = season,
+                episode = episode,
+            )
+        } else {
+            null
+        }
+        val cloudStreamProviderGroups = if (AppFeaturePolicy.pluginsEnabled && !isNativeServerRequest) {
+            cloudStreamProviderGroupsForRequest(type, cloudStreamSearchRequest)
+        } else {
+            emptyList()
+        }
+        log.d {
+            "CloudStream providers=${cloudStreamProviderGroups.size} type=$type id=$videoId " +
+                "title=${cloudStreamSearchRequest?.title.orEmpty()} year=${cloudStreamSearchRequest?.year ?: -1}"
+        }
+        val requestKey = "$requestToken::pluginsGrouped=${pluginUiState.groupStreamsByRepository}::" +
+            "cloudstream=${cloudStreamProviderGroups.joinToString(",") { it.providerId }}"
         val currentState = _uiState.value
         if (
             !forceRefresh &&
@@ -166,7 +190,6 @@ object StreamsRepository {
             return
         }
 
-        val isNativeServerRequest = ServerStreams.isNativeRequest(videoId)
         val serverSources = ServerStreams.sources(type, videoId, season, episode, forceRefresh)
         val preferredGroupIds = serverSources.filter { it.preferred }.mapTo(mutableSetOf()) { it.addonId }
         val installedAddons = if (isNativeServerRequest) emptyList() else AddonRepository.uiState.value.addons.enabledAddons()
@@ -180,7 +203,12 @@ object StreamsRepository {
             groupByRepository = pluginUiState.groupStreamsByRepository,
         )
 
-        if (installedAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty()) {
+        if (
+            installedAddons.isEmpty() &&
+            pluginProviderGroups.isEmpty() &&
+            serverSources.isEmpty() &&
+            cloudStreamProviderGroups.isEmpty()
+        ) {
             InAppLogger.warn("Streams/StreamsRepository", "No stream addons or plugin scrapers installed for type=$type id=$videoId")
             _uiState.value = StreamsUiState(
                 requestToken = requestToken,
@@ -210,7 +238,12 @@ object StreamsRepository {
                 "for type=$type id=$videoId",
         )
 
-        if (streamAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty()) {
+        if (
+            streamAddons.isEmpty() &&
+            pluginProviderGroups.isEmpty() &&
+            serverSources.isEmpty() &&
+            cloudStreamProviderGroups.isEmpty()
+        ) {
             InAppLogger.warn("Streams/StreamsRepository", "No compatible stream addon/plugin for type=$type id=$videoId")
             _uiState.value = StreamsUiState(
                 requestToken = requestToken,
@@ -230,6 +263,8 @@ object StreamsRepository {
             streamAddons = streamAddons,
             serverSources = serverSources,
             pluginProviderGroups = pluginProviderGroups,
+            cloudStreamProviderGroups = cloudStreamProviderGroups,
+            cloudStreamRequest = cloudStreamSearchRequest,
         )
         val installedAddonOrder = streamAddons.map { it.addonName }
         val initialGroups = StreamAutoPlaySelector.orderAddonStreams(streamAddons.map { addon ->
@@ -240,6 +275,13 @@ object StreamsRepository {
                 isLoading = true,
             )
         } + pluginProviderGroups.map { providerGroup ->
+            AddonStreamGroup(
+                addonName = providerGroup.addonName,
+                addonId = providerGroup.addonId,
+                streams = emptyList(),
+                isLoading = true,
+            )
+        } + cloudStreamProviderGroups.map { providerGroup ->
             AddonStreamGroup(
                 addonName = providerGroup.addonName,
                 addonId = providerGroup.addonId,

@@ -2,6 +2,7 @@ package com.nuvio.app.features.streams
 
 import com.nuvio.app.features.addons.AddonManifest
 import com.nuvio.app.features.addons.ManagedAddon
+import com.nuvio.app.features.cloudstream.sha256Hex
 import com.nuvio.app.features.plugins.PluginRepositoryItem
 import com.nuvio.app.features.plugins.PluginRuntimeResult
 import com.nuvio.app.features.plugins.PluginScraper
@@ -19,6 +20,14 @@ internal data class InstalledStreamAddonTarget(
 
 internal fun ManagedAddon.streamAddonInstanceId(manifestId: String): String =
     "addon:$manifestId:$manifestUrl"
+
+/**
+ * Stable per-provider source id for a CloudStream extension. Must match the
+ * addon id the CloudStream adapter stamps on every stream it produces, so a
+ * provider pinned in settings selects the same source in the streams list.
+ */
+internal fun cloudStreamAddonId(providerId: String): String =
+    "cloudstream:${sha256Hex(providerId.encodeToByteArray()).take(16)}"
 
 internal data class PluginProviderGroup(
     val addonId: String,
