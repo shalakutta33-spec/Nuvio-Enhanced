@@ -101,6 +101,8 @@ internal fun CloudStreamSettingsSection() {
     var selectedType by rememberSaveable { mutableStateOf<String?>(null) }
     // "all" | "installed" | "enabled" — driven by the counters above the list.
     var pluginStatusFilter by rememberSaveable { mutableStateOf("all") }
+    // Repo selection from the repositories section; null = all repos.
+    var selectedRepoSourceUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     var bulkInstallMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var isBulkInstalling by remember { mutableStateOf(false) }
@@ -111,7 +113,7 @@ internal fun CloudStreamSettingsSection() {
     val types = remember(state.plugins) {
         state.plugins.flatMap { it.metadata.rawTvTypes }.distinct().sorted()
     }
-    val visiblePlugins = remember(state.plugins, query, selectedLanguage, selectedType, pluginStatusFilter) {
+    val visiblePlugins = remember(state.plugins, query, selectedLanguage, selectedType, pluginStatusFilter, selectedRepoSourceUrl) {
         val normalizedQuery = query.trim().lowercase()
         state.plugins.filter { item ->
             (normalizedQuery.isBlank() || listOf(
@@ -122,6 +124,7 @@ internal fun CloudStreamSettingsSection() {
             ).any { it.lowercase().contains(normalizedQuery) }) &&
                 (selectedLanguage == null || item.metadata.language == selectedLanguage) &&
                 (selectedType == null || selectedType in item.metadata.rawTvTypes) &&
+                (selectedRepoSourceUrl == null || item.metadata.repositoryManifestUrl == selectedRepoSourceUrl) &&
                 when (pluginStatusFilter) {
                     "installed" -> item.isInstalled
                     "enabled" -> item.isRunnable
@@ -285,11 +288,32 @@ internal fun CloudStreamSettingsSection() {
         state.repositories.forEach { repository ->
             NuvioSurfaceCard {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            selectedRepoSourceUrl = if (selectedRepoSourceUrl == repository.manifest.sourceUrl) {
+                                null
+                            } else {
+                                repository.manifest.sourceUrl
+                            }
+                            scope.launch {
+                                delay(120)
+                                providersAnchor.bringIntoView(providersRevealRect)
+                            }
+                        },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(repository.manifest.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(
+                            repository.manifest.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (selectedRepoSourceUrl == repository.manifest.sourceUrl) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                        )
                         Text(
                             repository.manifest.sourceUrl,
                             style = MaterialTheme.typography.bodySmall,
