@@ -85,6 +85,8 @@ internal fun CloudStreamSettingsSection() {
     val scope = rememberCoroutineScope()
     // Anchor at the top of the provider results, so the counters can jump the page there.
     val providersAnchor = remember { BringIntoViewRequester() }
+    // Second jump target: the repository list, driven by the repositories chip.
+    val repositoriesAnchor = remember { BringIntoViewRequester() }
     // A pixel-high anchor is revealed with the minimum scroll, which parks it at the bottom
     // edge and shows the filters instead of the cards. A tall rect forces a top alignment.
     val density = LocalDensity.current
@@ -155,7 +157,13 @@ internal fun CloudStreamSettingsSection() {
             CloudStreamFilterChip(
                 label = copy.repositoryCount(state.repositories.size),
                 selected = pluginStatusFilter == "all",
-                onClick = { pluginStatusFilter = "all" },
+                onClick = {
+                    pluginStatusFilter = "all"
+                    if (state.repositories.isNotEmpty()) scope.launch {
+                        delay(120)
+                        repositoriesAnchor.bringIntoView(providersRevealRect)
+                    }
+                },
             )
             CloudStreamFilterChip(
                 label = copy.installedCount(state.plugins.count { it.isInstalled }),
@@ -266,6 +274,13 @@ internal fun CloudStreamSettingsSection() {
     }
 
     if (state.repositories.isNotEmpty()) {
+        // Jump target for the repositories counter chip: just above the repository list.
+        Spacer(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .bringIntoViewRequester(repositoriesAnchor),
+        )
         NuvioSectionLabel(copy.repositoriesSectionTitle)
         state.repositories.forEach { repository ->
             NuvioSurfaceCard {
