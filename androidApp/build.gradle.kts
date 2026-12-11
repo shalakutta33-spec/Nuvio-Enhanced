@@ -120,6 +120,10 @@ android {
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "../composeApp/proguard-rules.pro",
+                // CloudStream extensions are loaded by reflection from dex files at
+                // runtime, so R8 must keep their entry points and reflectively
+                // reached members.
+                "../composeApp/proguard-cloudstream-full.pro",
             )
             // No release keystore is used: this fork distributes debug-signed
             // builds from GitHub Releases only, never through a store. Signing

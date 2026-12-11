@@ -29,6 +29,16 @@ expect suspend fun httpGetTextWithHeaders(
     headers: Map<String, String>,
 ): String
 
+/**
+ * GET that returns the raw response body. CloudStream `.cs3` packages are binary
+ * archives that can run to tens of megabytes, so they cannot go through the
+ * text path or the 1 MB default limit.
+ */
+expect suspend fun httpGetBytesWithHeaders(
+    url: String,
+    headers: Map<String, String> = emptyMap(),
+): ByteArray
+
 expect suspend fun httpPostJsonWithHeaders(
     url: String,
     body: String,

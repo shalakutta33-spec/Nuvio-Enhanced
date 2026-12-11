@@ -48,11 +48,14 @@ internal class StreamSearchTargets(
     val streamAddons: List<InstalledStreamAddonTarget>,
     val serverSources: List<ServerStreamSource>,
     val pluginProviderGroups: List<PluginProviderGroup>,
+    val cloudStreamProviderGroups: List<CloudStreamProviderGroup> = emptyList(),
+    val cloudStreamRequest: CloudStreamSearchRequest? = null,
     /** The debrid account streams are checked with, as the checked streams are kept with the search. */
     val debridConfiguration: String = LocalDebridAvailabilityService.cacheCheckConfiguration(),
 ) {
     val totalTasks: Int
-        get() = streamAddons.size + serverSources.size + pluginProviderGroups.sumOf { it.scrapers.size }
+        get() = streamAddons.size + serverSources.size +
+            pluginProviderGroups.sumOf { it.scrapers.size } + cloudStreamProviderGroups.size
 
     /** Changes whenever the queried sources or the debrid account change, so a search for an older setup is not reused. */
     val sourceConfiguration: String
@@ -62,6 +65,7 @@ internal class StreamSearchTargets(
             pluginProviderGroups.forEach { group ->
                 add("plugin:${group.addonId}:${group.scrapers.joinToString(",") { it.id }}")
             }
+            cloudStreamProviderGroups.forEach { group -> add("cloudstream:${group.providerId}") }
             add("debrid:$debridConfiguration")
         }.joinToString("|")
 }
@@ -319,6 +323,24 @@ private fun CoroutineScope.launchStreamSearchTasks(
                 )
                 onCompletion(completion)
             }
+        }
+    }
+
+    targets.cloudStreamProviderGroups.forEach { providerGroup ->
+        launch {
+            log.d {
+                "CloudStream resolving provider=${providerGroup.addonName} type=${targets.type} id=${targets.videoId} " +
+                    "season=${targets.season ?: -1} episode=${targets.episode ?: -1}"
+            }
+            val group = resolveCloudStreamProviderStreams(
+                providerGroup = providerGroup,
+                request = targets.cloudStreamRequest,
+            )
+            log.d {
+                "CloudStream resolved provider=${providerGroup.addonName} streams=${group.streams.size} " +
+                    "error=${group.error.orEmpty()}"
+            }
+            onCompletion(StreamLoadCompletion.Addon(group))
         }
     }
 }
